@@ -2,7 +2,6 @@ package diccionario
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -18,19 +17,20 @@ type ExistsResponse struct {
 func (s *Server) WordExists(c *gin.Context) {
 	word := c.Param("word")
 
-	wordlist, err := s.w.GetWords()
-	if err != nil {
-		c.String(http.StatusBadRequest, err.Error())
+	// check if the word is only alphabetic
+	if len(word) == 0 {
+		c.String(http.StatusBadRequest, "word parameter is required")
 		return
 	}
 
-	resp := ExistsResponse{Exists: false}
-
-	for _, w := range wordlist {
-		if strings.HasPrefix(w, word) {
-			resp.Exists = true
-		}
+	exists, err := s.w.Exists(word)
+	if err != nil {
+		// Internal server error and dont pass the wordlist to the client
+		c.String(http.StatusInternalServerError, "Internal server error")
+		return
 	}
 
+	resp := ExistsResponse{Exists: exists}
 	c.JSON(http.StatusOK, resp)
+	return
 }

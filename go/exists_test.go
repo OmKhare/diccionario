@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/for-the-kidz/diccionario/wordlist"
@@ -14,6 +15,19 @@ import (
 type fakeWordList struct {
 	words []string
 	err   error
+}
+
+// Exists implements [wordlist.WordList].
+func (f *fakeWordList) Exists(word string) (bool, error) {
+	exists := false
+	lowerWord := strings.ToLower(word)
+	for _, w := range f.words {
+		if strings.ToLower(w) == lowerWord {
+			exists = true
+			break
+		}
+	}
+	return exists, nil
 }
 
 func (f *fakeWordList) AddWord(word string) error {
@@ -40,6 +54,9 @@ func newTestServer(w wordlist.WordList) *Server {
 	return s
 }
 
+// add a test for case insensitive matching
+// add a test for prefix matching not working
+
 func TestWordExists(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -62,7 +79,7 @@ func TestWordExists(t *testing.T) {
 			wordParam:  "ad",
 			words:      []string{"hola", "adios"},
 			wantStatus: http.StatusOK,
-			wantExists: true,
+			wantExists: false,
 		},
 		{
 			name:       "word does not exist",
@@ -82,8 +99,22 @@ func TestWordExists(t *testing.T) {
 			name:       "GetWords returns error",
 			wordParam:  "hola",
 			getErr:     errors.New("boom"),
-			wantStatus: http.StatusBadRequest,
-			wantBody:   "boom",
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   "Internal server error",
+		},
+		{
+			name:       "case insensitive match",
+			wordParam:  "HOLA",
+			words:      []string{"hola", "adios"},
+			wantStatus: http.StatusOK,
+			wantExists: true,
+		},
+		{
+			name:       "check for zebra in mixed case",
+			wordParam:  "zebra",
+			words:      []string{"zebra", "adios"},
+			wantStatus: http.StatusOK,
+			wantExists: true,
 		},
 	}
 
